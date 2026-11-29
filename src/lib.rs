@@ -1,7 +1,6 @@
 //! Doc comments on function parameters, readable at runtime.
 //!
-//! Put `#[docments]` on a fn, an impl block, or a struct. The item's doc comment and the `///` comment above each
-//! parameter are recorded in a registry, and the parameter comments are also folded into the item's rustdoc.
+//! Put `#[docments]` on a fn, an impl block, or a struct. The item's doc comment and the `///` comment above each parameter are recorded in a registry, and the parameter comments are also folded into the item's rustdoc.
 //!
 //! ```
 //! use docments::docments;
@@ -23,8 +22,7 @@
 use std::fmt;
 
 pub use docments_macros::docments;
-#[doc(hidden)]
-pub use inventory;
+#[doc(hidden)] pub use inventory;
 
 /// One documented parameter or field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,9 +122,6 @@ pub fn index() -> String {
     out
 }
 
-#[cfg(feature = "schema")]
-pub use schemars;
-#[cfg(feature = "schema")]
-mod schema;
-#[cfg(feature = "schema")]
-pub use schema::{FnSchema, get_schema};
+#[cfg(feature = "schema")] pub use schemars;
+#[cfg(feature = "schema")] mod schema;
+#[cfg(feature = "schema")] pub use schema::{FnSchema, get_schema};

@@ -159,8 +159,7 @@ impl Doc {
 
 /// Record doc comments on a fn, the methods of an impl block, or the fields of a struct, for reading at runtime.
 ///
-/// `#[docments(schema)]` on a fn or impl block also registers JSON schema thunks for `docments::get_schema`;
-/// it needs the `schema` feature, and every parameter type must implement `schemars::JsonSchema`.
+/// `#[docments(schema)]` on a fn or impl block also registers JSON schema thunks for `docments::get_schema`; it needs the `schema` feature, and every parameter type must implement `schemars::JsonSchema`.
 #[proc_macro_attribute]
 pub fn docments(attr: TokenStream, item: TokenStream) -> TokenStream {
     let schema = match attr.to_string().as_str() {
