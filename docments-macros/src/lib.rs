@@ -2,7 +2,7 @@
 use proc_macro::TokenStream;
 use proc_macro2::{Delimiter, Ident, Spacing, TokenStream as Ts, TokenTree};
 use quote::{ToTokens, format_ident, quote};
-use syn::{Attribute, Error, Expr, Fields, FnArg, ImplItem, Item, Lit, Meta, ReturnType, Signature, parse_macro_input, parse_quote};
+use syn::{Attribute, Error, Expr, FnArg, ImplItem, Item, Lit, Meta, ReturnType, Signature, Type, parse_macro_input, parse_quote};
 
 /// The doc comment carried by `attrs`: one leading space per line removed, blank edges trimmed.
 fn doc_of(attrs: &[Attribute]) -> String {
@@ -77,11 +77,12 @@ struct Param { name: String, ty: String, ty_ts: Ts, required: bool, doc: String,
 /// Everything the runtime `Docments` value needs, gathered from one item.
 struct Doc { kind: &'static str, name: String, stat: Ident, doc: String, params: Vec<Param>, ret: String }
 
-fn is_option(ty: &syn::Type) -> bool { matches!(ty, syn::Type::Path(p) if p.path.segments.last().is_some_and(|s| s.ident == "Option")) }
-
-fn field_param(name: String, f: &syn::Field) -> Param {
-    Param { name, ty: tidy(f.ty.to_token_stream()), ty_ts: f.ty.to_token_stream(), required: !is_option(&f.ty), doc: doc_of(&f.attrs),
-        cfgs: f.attrs.iter().filter(|a| a.path().is_ident("cfg")).cloned().collect() }
+impl Param {
+    fn new(name: String, ty: &Type, attrs: &[Attribute]) -> Self {
+        let optional = matches!(ty, Type::Path(p) if p.path.segments.last().is_some_and(|s| s.ident == "Option"));
+        Param { name, ty: tidy(ty.to_token_stream()), ty_ts: ty.to_token_stream(), required: !optional, doc: doc_of(attrs),
+            cfgs: attrs.iter().filter(|a| a.path().is_ident("cfg")).cloned().collect() }
+    }
 }
 
 impl Doc {
@@ -90,11 +91,8 @@ impl Doc {
         let (doc, mut params) = (doc_of(attrs), vec![]);
         for arg in sig.inputs.iter_mut() {
             let FnArg::Typed(pt) = arg else { continue };
-            let doc = doc_of(&pt.attrs);
+            params.push(Param::new(tidy(pt.pat.to_token_stream()), &pt.ty, &pt.attrs));
             pt.attrs.retain(|a| !a.path().is_ident("doc"));
-            let cfgs = pt.attrs.iter().filter(|a| a.path().is_ident("cfg")).cloned().collect();
-            params.push(Param { name: tidy(pt.pat.to_token_stream()), ty: tidy(pt.ty.to_token_stream()), ty_ts: pt.ty.to_token_stream(),
-                required: !is_option(&pt.ty), doc, cfgs });
         }
         if params.iter().any(|p| !p.doc.is_empty()) {
             attrs.push(parse_quote!(#[doc = ""]));
@@ -113,10 +111,8 @@ impl Doc {
     }
 
     fn from_struct(s: &syn::ItemStruct) -> Self {
-        let params = match &s.fields {
-            Fields::Named(f) => f.named.iter().map(|f| field_param(f.ident.as_ref().unwrap().to_string(), f)).collect(),
-            Fields::Unnamed(f) => f.unnamed.iter().enumerate().map(|(i, f)| field_param(i.to_string(), f)).collect(), Fields::Unit => vec![]
-        };
+        let params =
+            s.fields.iter().enumerate().map(|(i, f)| Param::new(f.ident.as_ref().map_or_else(|| i.to_string(), |n| n.to_string()), &f.ty, &f.attrs)).collect();
         let name = s.ident.to_string();
         let stat = format_ident!("{}_DOCMENTS", name.to_uppercase());
         Doc { kind: "struct", name, stat, doc: doc_of(&s.attrs), params, ret: String::new() }

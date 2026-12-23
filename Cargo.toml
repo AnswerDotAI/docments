@@ -13,7 +13,7 @@ test = false
 doctest = false
 
 [dependencies]
-docments-macros = { version = "0.1", path = "docments-macros" }
+docments-macros = { version = "0.1.2", path = "docments-macros" }
 inventory = "0.3"
 schemars = { version = "1", optional = true }
 serde_json = { version = "1", optional = true }
