@@ -69,8 +69,7 @@ impl Gate {
 /// Query params for the kernel list.
 struct Query {
     /// Only kernels bound to this path
-    path: Option<String>,
-    limit: u32,
+    path: Option<String>, limit: u32,
 }
 
 mod inner {

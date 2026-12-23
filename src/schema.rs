@@ -39,10 +39,4 @@ impl FnSchema {
 }
 
 /// The tool schema for the fn at `name`, matched like [`crate::find`]; None when no `#[docments(schema)]` fn matches.
-pub fn get_schema(name: &str) -> Option<Value> {
-    let all: Vec<&'static FnSchema> = inventory::iter::<&'static FnSchema>.into_iter().copied().collect();
-    if let Some(f) = all.iter().find(|f| f.docs.path() == name) { return Some(f.schema()); }
-    let suffix = format!("::{name}");
-    let mut it = all.iter().filter(|f| f.docs.name == name || f.docs.path().ends_with(&suffix));
-    match (it.next(), it.next()) { (Some(f), None) => Some(f.schema()), _ => None }
-}
+pub fn get_schema(name: &str) -> Option<Value> { crate::matching(inventory::iter::<&'static FnSchema>, name, |f| f.docs).map(FnSchema::schema) }

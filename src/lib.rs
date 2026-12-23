@@ -96,12 +96,15 @@ pub fn all() -> Vec<&'static Docments> {
 }
 
 /// The item at the full path `module::name`, or the unique item whose name (or trailing path) is `name`: `stop` finds `Gate::stop`.
-pub fn find(name: &str) -> Option<&'static Docments> {
-    let all = all();
-    if let Some(d) = all.iter().find(|d| d.path() == name) { return Some(d); }
+pub fn find(name: &str) -> Option<&'static Docments> { matching(inventory::iter::<&'static Docments>, name, |d| d) }
+
+/// The item whose docments have the full path `name`, or the only one whose name or trailing path is `name`.
+fn matching<T: Copy + 'static>(items: impl IntoIterator<Item = &'static T>, name: &str, docs: impl Fn(T) -> &'static Docments) -> Option<T> {
+    let items: Vec<T> = items.into_iter().copied().collect();
+    if let Some(&x) = items.iter().find(|&&x| docs(x).path() == name) { return Some(x); }
     let suffix = format!("::{name}");
-    let mut it = all.iter().filter(|d| d.name == name || d.path().ends_with(&suffix));
-    match (it.next(), it.next()) { (Some(d), None) => Some(d), _ => None }
+    let mut it = items.into_iter().filter(|&x| docs(x).name == name || docs(x).path().ends_with(&suffix));
+    match (it.next(), it.next()) { (Some(x), None) => Some(x), _ => None }
 }
 
 /// One line per registered item, grouped under a `# module` heading: `- fn restart(kid: &str, wait: bool) -> String  # summary`.
