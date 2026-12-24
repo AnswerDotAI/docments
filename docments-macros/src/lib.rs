@@ -8,63 +8,47 @@ use syn::{Attribute, Error, Expr, FnArg, ImplItem, Item, Lit, Meta, ReturnType, 
 fn doc_of(attrs: &[Attribute]) -> String {
     let mut lines = vec![];
     for a in attrs {
-        if !a.path().is_ident("doc") { continue; }
-        let Meta::NameValue(nv) = &a.meta else { continue };
-        let Expr::Lit(el) = &nv.value else { continue };
-        let Lit::Str(s) = &el.lit else { continue };
-        let v = s.value();
-        if v.is_empty() { lines.push(String::new()) }
-        for l in v.lines() { lines.push(l.strip_prefix(' ').unwrap_or(l).trim_end().to_string()) }
+        if let Meta::NameValue(nv) = &a.meta && nv.path.is_ident("doc") && let Expr::Lit(el) = &nv.value && let Lit::Str(s) = &el.lit {
+            lines.extend(s.value().split('\n').map(|l| l.strip_prefix(' ').unwrap_or(l).trim_end().to_string()));
+        }
     }
     lines.join("\n").trim_matches('\n').to_string()
 }
 
 const KEYWORDS: &[&str] = &["mut", "dyn", "impl", "const", "unsafe", "extern", "ref", "for", "in", "as", "where"];
 const SPACED: &[&str] = &["+", "->", "=", "|", "=>"];
-const AFTER: &[&str] = &[",", ";", ":", "+", "->", "=", "|", "=>"];
 
 /// Render a type or pattern's tokens the way rustfmt prints them.
 fn tidy(ts: Ts) -> String {
-    let toks: Vec<TokenTree> = ts.into_iter().collect();
+    let mut toks = ts.into_iter().peekable();
     let mut out = String::new();
     let (mut pk, mut pt) = (' ', String::new());
-    let mut i = 0;
-    while i < toks.len() {
-        let (k, t) = match &toks[i] {
-            TokenTree::Ident(x) => ('i', x.to_string()),
-            TokenTree::Literal(x) => ('i', x.to_string()),
+    while let Some(tok) = toks.next() {
+        let (k, t) = match tok {
+            TokenTree::Ident(_) | TokenTree::Literal(_) => ('i', tok.to_string()),
             TokenTree::Group(g) => {
                 let inner = tidy(g.stream());
-                let s = match g.delimiter() {
+                ('g', match g.delimiter() {
                     Delimiter::Parenthesis => format!("({inner})"), Delimiter::Bracket => format!("[{inner}]"),
                     Delimiter::Brace if inner.is_empty() => "{}".into(), Delimiter::Brace => format!("{{ {inner} }}"), Delimiter::None => inner
-                };
-                ('g', s)
+                })
             }
-            TokenTree::Punct(p) => {
+            TokenTree::Punct(mut p) => {
                 let mut s = p.as_char().to_string();
-                let mut sp = p.spacing();
-                while sp == Spacing::Joint {
-                    match toks.get(i + 1) {
-                        Some(TokenTree::Punct(q)) => {
-                            s.push(q.as_char());
-                            sp = q.spacing();
-                            i += 1;
-                        }
-                        _ => break,
-                    }
+                while p.spacing() == Spacing::Joint && let Some(TokenTree::Punct(q)) = toks.next_if(|t| matches!(t, TokenTree::Punct(_))) {
+                    s.push(q.as_char());
+                    p = q;
                 }
                 ('p', s)
             }
         };
         let space = match (pk, k) {
             (' ', _) => false, ('i', 'i') => true, ('i', 'g') => KEYWORDS.contains(&pt.as_str()), (_, 'p') => SPACED.contains(&t.as_str()),
-            ('p', 'i') => AFTER.contains(&pt.as_str()) || pt == ">", ('p', _) => AFTER.contains(&pt.as_str()), _ => false
+            ('p', _) => SPACED.contains(&pt.as_str()) || matches!(pt.as_str(), "," | ";" | ":") || (k == 'i' && pt == ">"), _ => false
         };
         if space { out.push(' ') }
         out.push_str(&t);
         (pk, pt) = (k, t);
-        i += 1;
     }
     out
 }

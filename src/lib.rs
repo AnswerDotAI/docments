@@ -109,20 +109,12 @@ fn matching<T: Copy + 'static>(items: impl IntoIterator<Item = &'static T>, name
 
 /// One line per registered item, grouped under a `# module` heading: `- fn restart(kid: &str, wait: bool) -> String  # summary`.
 pub fn index() -> String {
-    let mut out = String::new();
-    let mut module = "";
-    for d in all() {
-        if d.module != module {
-            module = d.module;
-            if !out.is_empty() { out.push('\n') }
-            out.push_str(&format!("# module {module}\n"));
-        }
-        out.push_str(&format!("- {}", d.sig()));
+    let line = |d: &&Docments| {
         let s = d.summary();
-        if !s.is_empty() { out.push_str(&format!("  # {s}")) }
-        out.push('\n');
-    }
-    out
+        format!("- {}{}\n", d.sig(), if s.is_empty() { s } else { format!("  # {s}") })
+    };
+    let module = |ds: &[&Docments]| format!("# module {}\n{}", ds[0].module, ds.iter().map(line).collect::<String>());
+    all().chunk_by(|a, b| a.module == b.module).map(module).collect::<Vec<_>>().join("\n")
 }
 
 #[cfg(feature = "schema")] pub use schemars;
