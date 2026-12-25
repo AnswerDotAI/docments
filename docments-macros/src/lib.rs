@@ -42,10 +42,9 @@ fn tidy(ts: Ts) -> String {
                 ('p', s)
             }
         };
-        let space = match (pk, k) {
-            (' ', _) => false, ('i', 'i') => true, ('i', 'g') => KEYWORDS.contains(&pt.as_str()), (_, 'p') => SPACED.contains(&t.as_str()),
-            ('p', _) => SPACED.contains(&pt.as_str()) || matches!(pt.as_str(), "," | ";" | ":") || (k == 'i' && pt == ">"), _ => false
-        };
+        let space = pk != ' ' && ((k == 'p' && SPACED.contains(&t.as_str()))
+                || (pk == 'p' && (SPACED.contains(&pt.as_str()) || matches!(pt.as_str(), "," | ";" | ":") || (k == 'i' && pt == ">")))
+                || (pk == 'i' && (k == 'i' || (k == 'g' && KEYWORDS.contains(&pt.as_str())))));
         if space { out.push(' ') }
         out.push_str(&t);
         (pk, pt) = (k, t);
