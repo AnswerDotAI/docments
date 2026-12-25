@@ -40,12 +40,13 @@ async fn handler(
 fn types<'a>(
     /// Bytes
     buf: &'a mut [u8],
-    f: impl Fn(i32) -> i32 + Send,
-    g: Box<dyn Fn(&str) -> bool>,
+    f: impl Fn(i32) -> i32 + Send + 'static,
+    g: Box<dyn Fn(&str) -> &str>,
     p: *const u8,
     m: HashMap<String, Vec<u8>>,
+    r: Result<(), &str>,
     label: &str,
-) -> &'a [u8] { let _ = (f, g, p, m, label); buf }
+) -> &'a [u8] { let _ = (f, g, p, m, r, label); buf }
 
 #[docments]
 fn ping() {}
@@ -106,7 +107,12 @@ fn types_and_patterns_render_like_rustfmt() {
     assert_eq!(t.summary(), "A first paragraph that wraps onto a second line.");
     assert_eq!(t.doc, "A first paragraph that wraps\nonto a second line.\n\nDetail follows.");
     let tys: Vec<_> = docments::find("types").unwrap().params.iter().map(|p| p.ty).collect();
-    assert_eq!(tys, ["&'a mut [u8]", "impl Fn(i32) -> i32 + Send", "Box<dyn Fn(&str) -> bool>", "*const u8", "HashMap<String, Vec<u8>>", "&str"]);
+    assert_eq!(
+        tys, [
+            "&'a mut [u8]", "impl Fn(i32) -> i32 + Send + 'static", "Box<dyn Fn(&str) -> &str>", "*const u8", "HashMap<String, Vec<u8>>", "Result<(), &str>",
+            "&str"
+        ]
+    );
     let h = docments::find("handler").unwrap();
     let names: Vec<_> = h.params.iter().map(|p| p.name).collect();
     assert_eq!(names, ["Path(kid)", "(a, b)", "mut n", "_"]);
